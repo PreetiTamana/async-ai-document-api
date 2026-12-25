@@ -1,9 +1,11 @@
 
+import logging
 import asyncio
-import time
 
-from fastapi import FastAPI
-from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+import time
 
 from app.llm import (
     summarize_text,
@@ -13,14 +15,17 @@ from app.llm import (
 
 app = FastAPI()
 
+logger = logging.getLogger(__name__)
 
+class SummarizeResponse(BaseModel):
+    summary: str
 # Request models
 class SummarizeRequest(BaseModel):
-    text: str
+    text: str = Field(min_length=1)
 
 
 class DocumentRequest(BaseModel):
-    text: str
+    text: str = Field(min_length=1)
 
 
 # Response model
@@ -36,13 +41,30 @@ async def root():
     return {"message": "Async AI API is running"}
 
 
-@app.post("/summarize")
-async def summarize(request: SummarizeRequest):
-    summary = await summarize_text(request.text)
 
-    return {
-        "summary": summary
-    }
+@app.post("/summarize", response_model=SummarizeResponse)
+async def summarize(request: SummarizeRequest):
+    try:
+        summary = await asyncio.wait_for(
+            summarize_text(request.text),
+            timeout=60
+        )
+
+        return {"summary": summary}
+
+    except asyncio.TimeoutError:
+        raise HTTPException(
+            status_code=504,
+            detail="AI summarization timed out"
+        )
+
+    except Exception:
+        logger.exception("Summarization failed")
+        raise HTTPException(
+            status_code=502,
+            detail="AI summarization failed"
+        )
+
 
 
 @app.post("/process", response_model=ProcessResponse)
