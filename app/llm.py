@@ -16,6 +16,7 @@
 
 # asynchrous code ---------------------------------------
 
+
 from ollama import AsyncClient
 
 
@@ -28,12 +29,16 @@ async def summarize_text(text: str):
         messages=[
             {
                 "role": "user",
-                "content": f"Summarize this text:\n\n{text}"
+                "content": (
+                    "Summarize the following text in 2-3 concise sentences. "
+                    "Return only the summary without introductions or explanations.\n\n"
+                    f"{text}"
+                )
             }
         ]
     )
 
-    return response.message.content
+    return response.message.content.strip()
 
 
 async def extract_keywords(text: str):
@@ -45,12 +50,22 @@ async def extract_keywords(text: str):
         messages=[
             {
                 "role": "user",
-                "content": f"Extract 5 important keywords from this text:\n\n{text}"
+                "content": (
+                    "Extract exactly 5 important keywords or key phrases "
+                    "from the following text. "
+                    "Return only the keywords separated by commas. "
+                    "Do not use numbering, bullet points, or explanations.\n\n"
+                    f"{text}"
+                )
             }
         ]
     )
 
-    return response.message.content
+    return [
+        keyword.strip()
+        for keyword in response.message.content.split(",")
+        if keyword.strip()
+    ]
 
 
 async def generate_title(text: str):
@@ -62,9 +77,14 @@ async def generate_title(text: str):
         messages=[
             {
                 "role": "user",
-                "content": f"Generate a short title for this text:\n\n{text}"
+                "content": (
+                    "Generate one short, relevant title for the following text. "
+                    "Return only the title. "
+                    "Do not include quotation marks or explanations.\n\n"
+                    f"{text}"
+                )
             }
         ]
     )
 
-    return response.message.content
+    return response.message.content.strip().strip('"')
